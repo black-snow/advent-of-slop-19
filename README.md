@@ -11,6 +11,7 @@ Every "lobby" on the page was first written "corruption", struck out, and correc
 No external data, pictures, or sounds. Everything is drawn and synthesised in the browser:
 
 - Sprites: drawn procedurally on a `<canvas>` (top-down, pixel style).
+- Splash cover: `public/cover.jpg` (supplied PNG, resized to 1280px JPEG to keep it light).
 - Music: generated AAC loops for the menu (main theme) and the vote scene, lazy-loaded; blips are WebAudio.
   No vocals anywhere.
 - End screens: two generated tracks (Minimax-Music3) for win and defeat, encoded to AAC with macOS `afconvert`

@@ -104,8 +104,7 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
     return b;
   };
 
-  const pick = (onFaction: (f: number) => void): void => {
-    overlay.classList.remove('hidden');
+  const buildPicker = (onFaction: (f: number) => void): void => {
     overlay.innerHTML = '';
     const box = el('div', 'picker');
     const h = el('h2');
@@ -121,6 +120,26 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
     }
     box.append(grid);
     overlay.append(box);
+  };
+
+  const pick = (onFaction: (f: number) => void): void => {
+    overlay.classList.remove('hidden');
+    overlay.innerHTML = '';
+    const splash = el('div', 'splash');
+    const img = el<HTMLImageElement>('img');
+    img.src = `${import.meta.env.BASE_URL}cover.jpg`;
+    img.alt = 'Lobbyism Simulator cover';
+    const panel = el('div', 'splashpanel');
+    const h = el('h1');
+    h.innerHTML = lobby('Lobbyism Simulator');
+    const sub = el('p');
+    sub.textContent = 'EU Parliament. Your industry. Their problem.';
+    const b = el('button', 'mash');
+    b.textContent = 'Enter the Parliament';
+    b.onclick = () => buildPicker(onFaction);
+    panel.append(h, sub, b);
+    splash.append(img, panel);
+    overlay.append(splash);
   };
 
   // Vote overlay built once per law; only its numbers update afterwards.
@@ -374,6 +393,10 @@ canvas{display:block;background:#14161f;border:1px solid #333}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:10}
 .overlay.hidden{display:none}
 .picker,.vote{background:#171a26;border:1px solid #444;padding:16px;max-width:700px}
+.splash{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.splash img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.splashpanel{position:relative;background:rgba(13,15,22,.88);padding:24px 32px;text-align:center;max-width:520px}
+.splashpanel p{color:#9aa0b4;margin:8px 0 16px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .card{background:#101320;color:#eee;border:2px solid;padding:8px;cursor:pointer;text-align:left}
 .card span{display:block;font-size:10px;color:#9aa0b4;margin-top:4px}
