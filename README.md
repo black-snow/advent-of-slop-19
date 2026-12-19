@@ -11,8 +11,8 @@ Every "lobby" on the page was first written "corruption", struck out, and correc
 No external data, pictures, or sounds. Everything is drawn and synthesised in the browser:
 
 - Sprites: drawn procedurally on a `<canvas>` (top-down, pixel style).
-- Music: generated main theme for the menu (lazy-loaded AAC loop); a procedural WebAudio chiptune drives the vote
-  scene; blips are WebAudio. No vocals anywhere.
+- Music: generated AAC loops for the menu (main theme) and the vote scene, lazy-loaded; blips are WebAudio.
+  No vocals anywhere.
 - End screens: two generated tracks (Minimax-Music3) for win and defeat, encoded to AAC with macOS `afconvert`
   (`public/audio/won.m4a`, `lost.m4a`, ~460 KB each vs 5.5 MB WAVs), lazy-loaded only on the matching end screen.
 

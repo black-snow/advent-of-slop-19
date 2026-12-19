@@ -127,6 +127,10 @@ export const COST = {
 
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)]!;
 
+// Costs climb with what you already own, so buying your way to the top stalls.
+export const hireCost = (s: GameState): number => Math.round(COST.hire * Math.pow(1.6, s.lobbyists.length - 1));
+export const marCost = (s: GameState): number => Math.round(COST.marionette * Math.pow(1.5, s.marionettes[s.faction] ?? 0));
+
 export function newGame(faction: number): GameState {
   const npcs: Npc[] = [];
   let id = 1;
@@ -196,7 +200,7 @@ function spawnLaw(s: GameState, sponsor: number): void {
     sponsor,
     support: sponsor === s.faction ? 0 : 2,
     required: 4,
-    deadline: 120 + Math.random() * 60,
+    deadline: 60 + Math.random() * 40,
     publicInterest: t.publicInterest === true,
     slogan: t.slogan,
   };
@@ -227,7 +231,7 @@ export function act(s: GameState, action: string, npcId: number): string {
   if (action === 'draft') {
     if (npc.role !== 'MEP') return 'Clerks do not vote on drafts.';
     if (law === undefined) return 'No draft of yours is in their committee.';
-    if (npc.favour < 3) return `${npc.name} is not convinced yet. Try inviting them to dinner.`;
+    if (npc.favour < 3) return `${npc.name} suggests talking about your ideas over dinner.`;
     npc.forLaw = law.id;
     law.support += 1;
     return `${npc.name} tables your draft. +support.`;
@@ -330,8 +334,9 @@ export function publish(s: GameState): string {
 }
 
 export function hire(s: GameState): string {
-  if (s.money < COST.hire) return 'Not enough euros.';
-  s.money -= COST.hire;
+  const cost = hireCost(s);
+  if (s.money < cost) return 'Not enough euros.';
+  s.money -= cost;
   s.lobbyists.push({ x: 40, y: 30, job: null });
   return 'New lobbyist hired. They already own better shoes.';
 }
@@ -375,8 +380,9 @@ export function exclusive(s: GameState): string {
 export function installMarionette(s: GameState): string {
   const free = s.seats - s.marionettes.reduce((a, b) => a + b, 0);
   if (free <= 0) return 'No free seats. Push a "more seats" law.';
-  if (s.money < COST.marionette) return 'Not enough euros.';
-  s.money -= COST.marionette;
+  const cost = marCost(s);
+  if (s.money < cost) return 'Not enough euros.';
+  s.money -= cost;
   s.marionettes[s.faction]! += 1;
   return 'A political marionette installed. They vote exactly as told.';
 }
@@ -433,7 +439,7 @@ export function tick(s: GameState, dt: number, realDt: number): void {
   for (let i = 0; i < s.cooldowns.length; i++) s.cooldowns[i] = Math.max(0, s.cooldowns[i]! - g);
 
   // Passive income from lobbyists and rivals.
-  s.points[s.faction]! += s.lobbyists.length * 0.15 * g;
+  s.points[s.faction]! += s.lobbyists.length * 0.05 * g;
   s.money += (2 + s.lobbyists.length) * g;
   for (let i = 0; i < FACTIONS.length; i++) if (i !== s.faction) s.points[i]! += 0.1 * g;
 
@@ -540,7 +546,7 @@ export function tick(s: GameState, dt: number, realDt: number): void {
 
   s.lawTimer -= g;
   if (s.lawTimer <= 0) {
-    s.lawTimer = Math.max(20, 45 - s.time / 10);
+    s.lawTimer = Math.max(15, 30 - s.time / 10);
     spawnLaw(s, Math.random() < 0.5 ? s.faction : pick([0, 1, 2, 3, 4, 5]));
   }
 

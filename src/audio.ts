@@ -1,18 +1,13 @@
-// Menu music: generated main theme (lazy-loaded AAC loop).
-// Vote music: procedural WebAudio chiptune loop. SFX: WebAudio blips.
-// End screens: generated win/defeat tracks, lazy-loaded.
+// Music: generated AAC loops (menu, vote) played as looping <audio>, lazy-loaded.
+// End screens: generated win/defeat tracks, lazy-loaded. SFX: WebAudio blips.
 
 const asset = (name: string): string => `${import.meta.env.BASE_URL}audio/${name}`;
 
 class Chiptune {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private timer: number | null = null;
-  private step = 0;
+  private tracks = new Map<string, HTMLAudioElement>();
   private mode: 'menu' | 'vote' = 'menu';
-  private menuEl: HTMLAudioElement | null = null;
-  private lostEl: HTMLAudioElement | null = null;
-  private wonEl: HTMLAudioElement | null = null;
   enabled = true;
 
   private ensure(): AudioContext | null {
@@ -54,69 +49,46 @@ class Chiptune {
     if (kind === 'mash') this.note(300 + Math.random() * 500, 0.05, 'square', 0, 0.5);
   }
 
-  private schedule(): void {
-    // Driving 16-step pattern for the vote scene.
-    const vote = [330, 330, 392, 330, 440, 392, 330, 262, 330, 330, 392, 440, 494, 440, 392, 330];
-    const f = vote[this.step % vote.length] ?? 0;
-    if (f > 0) this.note(f, 0.12, 'square', 0, 0.5);
-    if (this.step % 4 === 0) this.note(98, 0.1, 'triangle', 0, 0.7);
-    this.step++;
-  }
-
-  private menu(): HTMLAudioElement {
-    if (this.menuEl === null) {
-      this.menuEl = new Audio(asset('main_theme.m4a'));
-      this.menuEl.loop = true;
-      this.menuEl.volume = 0.5;
-    }
-    return this.menuEl;
-  }
-
-  private endEl(which: 'won' | 'lost'): HTMLAudioElement {
-    const existing = which === 'won' ? this.wonEl : this.lostEl;
-    if (existing !== null) return existing;
-    const made = new Audio(asset(`${which}.m4a`));
+  private loop(name: string): HTMLAudioElement {
+    const existing = this.tracks.get(name);
+    if (existing !== undefined) return existing;
+    const made = new Audio(asset(`${name}.m4a`));
     made.loop = true;
-    made.volume = 0.6;
-    if (which === 'won') this.wonEl = made;
-    else this.lostEl = made;
+    made.volume = 0.55;
+    this.tracks.set(name, made);
     return made;
+  }
+
+  private pauseAll(): void {
+    for (const t of this.tracks.values()) t.pause();
   }
 
   start(): void {
     if (!this.enabled) return;
-    void this.menu().play().catch(() => undefined);
+    void this.loop('main_theme').play().catch(() => undefined);
   }
 
   setMode(mode: 'menu' | 'vote'): void {
     this.mode = mode;
     if (!this.enabled) return;
-    if (mode === 'vote') {
-      this.menuEl?.pause();
-      if (this.timer === null) this.timer = window.setInterval(() => this.schedule(), 150);
-    } else {
-      if (this.timer !== null) window.clearInterval(this.timer);
-      this.timer = null;
-      void this.menu().play().catch(() => undefined);
-    }
+    this.pauseAll();
+    void this.loop(mode === 'vote' ? 'voting' : 'main_theme').play().catch(() => undefined);
   }
 
   win(): void {
     this.setMode('menu');
-    this.menuEl?.pause();
-    void this.endEl('won').play().catch(() => undefined);
+    this.pauseAll();
+    void this.loop('won').play().catch(() => undefined);
   }
 
   lose(): void {
     this.setMode('menu');
-    this.menuEl?.pause();
-    void this.endEl('lost').play().catch(() => undefined);
+    this.pauseAll();
+    void this.loop('lost').play().catch(() => undefined);
   }
 
   stop(): void {
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
-    this.menuEl?.pause();
+    this.pauseAll();
   }
 
   toggle(): boolean {

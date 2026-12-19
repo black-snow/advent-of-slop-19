@@ -2,7 +2,7 @@ import { audio } from './audio';
 import { FACTIONS, PUBLIC } from './data';
 import { lobby } from './gag';
 import {
-  COST, digDirt, exclusive, hire, installMarionette, mash, pour, publish, queue, recall, trapRival, type GameState,
+  COST, digDirt, exclusive, hire, hireCost, installMarionette, marCost, mash, pour, publish, queue, recall, trapRival, type GameState,
 } from './game';
 
 const el = <T extends HTMLElement>(tag: string, cls = ''): T => {
@@ -246,15 +246,15 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
       }
     }
 
-    const nextTools = 'static';
+    const nextTools = `${hireCost(s)}|${marCost(s)}`;
     if (nextTools !== sigTools) {
       sigTools = nextTools;
       toolsBox.innerHTML = '';
       exclBtn = null;
-      toolsBox.append(btn(`Hire lobbyist €${COST.hire}`, () => { void hire(s!); }));
+      toolsBox.append(btn(`Hire lobbyist €${hireCost(s)}`, () => { void hire(s!); }));
       exclBtn = btn(FACTIONS[s.faction]!.exclusive.name, () => { void exclusive(s!); }, s.cooldowns[s.faction]! > 0);
       toolsBox.append(exclBtn);
-      toolsBox.append(btn(`Install marionette €${COST.marionette}`, () => { void installMarionette(s!); }));
+      toolsBox.append(btn(`Install marionette €${marCost(s)}`, () => { void installMarionette(s!); }));
       toolsBox.append(btn(`Dig dirt €${COST.dig}`, () => { void digDirt(s!); }));
       toolsBox.append(btn(`Publish article €${COST.article}`, () => { void publish(s!); }));
     }
