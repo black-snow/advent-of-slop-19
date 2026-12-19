@@ -1,32 +1,25 @@
-# My Advent of AI Slop entry
+# Lobbyism Simulator
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+A Sims-like EU Parliament lobby sim for [Advent of AI Slop](https://advent-of-slop.quesma.com) day 19 ("Your own
+Sims"). Pick an industry, walk little lobbyists around the building, bribe MEPs and clerks, pass your drafts, and
+block the occasional law that helps the public. First faction to the influence threshold wins.
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+Every "lobby" on the page was first written "corruption", struck out, and corrected. That is the gag, not a bug.
 
-## Publishing
+## Sources
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+No external data, pictures, or sounds. Everything is drawn and synthesised in the browser:
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+- Sprites: drawn procedurally on a `<canvas>` (top-down, pixel style).
+- Music: generated main theme for the menu (lazy-loaded AAC loop); a procedural WebAudio chiptune drives the vote
+  scene; blips are WebAudio. No vocals anywhere.
+- End screens: two generated tracks (Minimax-Music3) for win and defeat, encoded to AAC with macOS `afconvert`
+  (`public/audio/won.m4a`, `lost.m4a`, ~460 KB each vs 5.5 MB WAVs), lazy-loaded only on the matching end screen.
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+## How it was made
 
-## More
+- Model: `julia/swift-qwen4-35b-a3b`.
+- Agent: omp.
+- Tokens: not measured for this session.
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
-
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
-
-```sh
-pnpm install
-pnpm dev      # http://localhost:5173/
-pnpm build
-```
+Built with Vite + TypeScript (strict), no framework. `pnpm build` typechecks and bundles to `dist/`.
