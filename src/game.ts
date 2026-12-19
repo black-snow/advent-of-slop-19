@@ -1,5 +1,7 @@
 import { COMMITTEES, EVENTS, FACTIONS, LAWS, MASH, NPC_NAMES, PUBLIC, SUCCESS_SLOGANS, type Committee, type LawTemplate } from './data';
 
+const ALLACTS = ['bribe', 'party', 'pressure', 'toilet', 'chat'];
+
 export interface Room {
   id: string;
   label: string;
@@ -47,6 +49,15 @@ export interface Npc {
   nx: number;
   ny: number;
   hue: number;
+  likes: string[];
+}
+
+export interface RivalLobbyist {
+  faction: number;
+  x: number;
+  y: number;
+  job: { npc: number } | null;
+  cd: number;
 }
 
 export interface Law {
@@ -91,6 +102,8 @@ export interface GameState {
   log: string[];
   selected: number | null;
   selLobbyist: number | null;
+  selRival: number | null;
+  rivalLobbyists: RivalLobbyist[];
   vote: Vote | null;
   lawTimer: number;
   eventTimer: number;
@@ -137,6 +150,7 @@ export function newGame(faction: number): GameState {
       nx,
       ny,
       hue: (id * 137.5) % 360,
+      likes: [ALLACTS[Math.floor(Math.random() * ALLACTS.length)]!, ALLACTS[Math.floor(Math.random() * ALLACTS.length)]!].filter((v, i, a) => a.indexOf(v) === i),
     });
   }
   const s: GameState = {
@@ -156,6 +170,10 @@ export function newGame(faction: number): GameState {
     log: [],
     selected: null,
     selLobbyist: null,
+    selRival: null,
+    rivalLobbyists: FACTIONS.filter((f) => f.id !== faction)
+      .slice(0, 3)
+      .map((f) => ({ faction: f.id, x: 40, y: 40, job: null, cd: 10 })),
     vote: null,
     lawTimer: 5,
     eventTimer: 40,
@@ -205,24 +223,25 @@ export function act(s: GameState, action: string, npcId: number): string {
     s.money -= c;
     return true;
   };
+  const liked = npc.likes.includes(action);
   if (action === 'draft') {
     if (npc.role !== 'MEP') return 'Clerks do not vote on drafts.';
     if (law === undefined) return 'No draft of yours is in their committee.';
-    if (npc.favour < 2) return `${npc.name} wants a nicer dinner first.`;
+    if (npc.favour < 3) return `${npc.name} is not convinced yet. Try inviting them to dinner.`;
     npc.forLaw = law.id;
     law.support += 1;
     return `${npc.name} tables your draft. +support.`;
   }
   if (action === 'bribe') {
     if (!pay(COST.bribe)) return '';
-    npc.favour += 1;
+    npc.favour += liked ? 2 : 1;
     if (law !== undefined && npc.forLaw === law.id) law.support += 1;
     return `Bribe delivered to ${npc.name}. Envelope empty, conscience untouched.`;
   }
   if (action === 'dinner') {
     if (!pay(COST.dinner)) return '';
-    npc.favour += 2;
-    return `Dinner with ${npc.name}. They talked about the weather and the budget.`;
+    npc.favour += liked ? 3 : 2;
+    return `Invited ${npc.name} to dinner. They talked about the weather and the budget.`;
   }
   if (action === 'pressure') {
     if (!npc.dirt) return 'No dirt on them yet.';
@@ -233,8 +252,17 @@ export function act(s: GameState, action: string, npcId: number): string {
   }
   if (action === 'toilet') {
     if (!pay(COST.toilet)) return '';
-    npc.favour += 5;
+    npc.favour += liked ? 7 : 5;
     return `Golden toilet installed for ${npc.name}. Pure luxury.`;
+  }
+  if (action === 'chat') {
+    npc.favour += liked ? 2 : 1;
+    return `A long chat with ${npc.name} about nothing in particular.`;
+  }
+  if (action === 'party') {
+    if (!pay(COST.party)) return '';
+    for (const o of s.npcs) if (o.target === npc.target || o.committee === npc.committee) o.favour += o.likes.includes('party') ? 2 : 1;
+    return `A party in the ${npc.target} room. Hot dogs and champagne.`;
   }
   if (action === 'agenda') {
     if (npc.role !== 'Clerk') return 'Only clerks move the agenda.';
@@ -248,13 +276,31 @@ export function act(s: GameState, action: string, npcId: number): string {
 }
 
 // Tell an idle lobbyist to court the selected NPC with an action.
-export function queue(s: GameState, action: string): string {
-  if (s.selected === null) return 'Select someone first.';
+export function queueTo(s: GameState, action: string, npcId: number): string {
   const lb = s.lobbyists.find((l) => l.job === null);
   if (lb === undefined) return 'All lobbyists are busy.';
-  lb.job = { npc: s.selected, action };
-  const npc = npcById(s, s.selected);
+  lb.job = { npc: npcId, action };
+  const npc = npcById(s, npcId);
   return `Lobbyist sent to ${npc?.name ?? 'someone'}.`;
+}
+
+export function queue(s: GameState, action: string): string {
+  if (s.selected === null) return 'Select someone first.';
+  return queueTo(s, action, s.selected);
+}
+
+export function trapRival(s: GameState): string {
+  if (s.selRival === null) return 'No rival selected.';
+  const rl = s.rivalLobbyists[s.selRival];
+  if (rl === undefined || rl.job === null) return 'They are not working anyone.';
+  const msg = queueTo(s, 'chat', rl.job.npc);
+  if (msg.startsWith('Lobbyist')) {
+    rl.job = null;
+    rl.cd = 40;
+    s.points[s.faction]! += 2;
+    return `Trapped a ${FACTIONS[rl.faction]?.name} lobbyist in conversation. +2.`;
+  }
+  return msg;
 }
 
 // Send the selected lobbyist home.
@@ -290,34 +336,40 @@ export function hire(s: GameState): string {
   return 'New lobbyist hired. They already own better shoes.';
 }
 
-export function exclusive(s: GameState): string {
-  const f = FACTIONS[s.faction]!;
-  if (s.cooldowns[s.faction]! > 0) return 'Signature move on cooldown.';
-  s.cooldowns[s.faction] = f.exclusive.cooldown;
-  if (s.faction === 0) {
+function applyExclusive(s: GameState, f: number): string {
+  s.cooldowns[f] = FACTIONS[f]!.exclusive.cooldown;
+  if (f === 0) {
     for (const n of s.npcs) n.favour += 1;
     return 'A fleet of cars is gifted. Everyone now drives the future.';
   }
-  if (s.faction === 1) {
+  if (f === 1) {
     s.expendables += 10;
-    s.money += 30;
+    s.points[f]! += 10;
     return 'Borders "strengthened". Contracts signed, boats redirected.';
   }
-  if (s.faction === 2) {
-    s.money += 40;
+  if (f === 2) {
+    s.points[f]! += 12;
     s.warming += 5;
     return 'Gas prices cranked. Big money, almost no repercussions.';
   }
-  if (s.faction === 3) {
-    for (let i = 0; i < s.points.length; i++) if (i !== s.faction) s.points[i]! -= 4;
+  if (f === 3) {
+    for (let i = 0; i < s.points.length; i++) if (i !== f) s.points[i]! -= 4;
     return 'The mine is blocked. Everyone else loses out.';
   }
-  if (s.faction === 4) {
+  if (f === 4) {
     s.network += 8;
+    s.points[f]! += 8;
     return 'The algorithm shifts. Opinion, adjusted.';
   }
-  s.money += 25;
+  s.points[f]! += 10;
   return 'Masks at incredible prices. Vaccines "redirected".';
+}
+
+export function exclusive(s: GameState): string {
+  if (s.cooldowns[s.faction]! > 0) return 'Signature move on cooldown.';
+  const msg = applyExclusive(s, s.faction);
+  log(s, msg);
+  return msg;
 }
 
 export function installMarionette(s: GameState): string {
@@ -437,10 +489,48 @@ export function tick(s: GameState, dt: number, realDt: number): void {
     }
   }
 
+  // Rival lobbyists court NPCs and get trapped by yours.
+  for (const rl of s.rivalLobbyists) {
+    rl.cd = Math.max(0, rl.cd - g);
+    if (rl.job === null) {
+      if (rl.cd <= 0) rl.job = { npc: pick(s.npcs).id };
+    } else {
+      const t = npcById(s, rl.job.npc);
+      if (t === undefined) rl.job = null;
+      else {
+        const dx = t.x - rl.x;
+        const dy = t.y - rl.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 3) {
+          const law = s.laws.find((l) => l.sponsor === rl.faction && l.committee === t.committee);
+          if (law !== undefined) law.support += 1;
+          t.favour += 1;
+          rl.job = null;
+          rl.cd = 20 + Math.random() * 20;
+        } else {
+          rl.x += (dx / d) * 30 * g;
+          rl.y += (dy / d) * 30 * g;
+        }
+      }
+      if (rl.job !== null && s.lobbyists.some((l) => l.job !== null && l.job.npc === rl.job?.npc)) {
+        rl.job = null;
+        rl.cd = 40;
+        s.points[s.faction]! += 2;
+        log(s, `Trapped a ${FACTIONS[rl.faction]?.name} lobbyist in conversation. +2.`);
+      }
+    }
+  }
+
+  // Rival factions use their signature moves on cooldown.
+  for (const f of FACTIONS) {
+    if (f.id === s.faction) continue;
+    if (s.cooldowns[f.id]! <= 0 && Math.random() < 0.002 * g) log(s, applyExclusive(s, f.id));
+  }
+
   // Laws: deadlines and rival/public support growth.
   for (const l of s.laws) {
     l.deadline -= g;
-    if (l.sponsor !== s.faction) l.support += 0.02 * g;
+    if (l.sponsor !== s.faction) l.support += 0.05 * g;
   }
   const due = s.laws.find((l) => l.deadline <= 0);
   if (due !== undefined) {

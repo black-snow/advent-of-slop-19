@@ -90,5 +90,27 @@ export class Renderer {
         }
       }
     });
+
+    for (const rl of s.rivalLobbyists) {
+      const col = FACTIONS[rl.faction]?.color ?? '#888';
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(rl.x, rl.y - 4);
+      c.lineTo(rl.x + 4, rl.y);
+      c.lineTo(rl.x, rl.y + 4);
+      c.lineTo(rl.x - 4, rl.y);
+      c.closePath();
+      c.fill();
+      if (rl.job !== null) {
+        const t = s.npcs.find((n) => n.id === rl.job?.npc);
+        if (t !== undefined) {
+          c.strokeStyle = col;
+          c.beginPath();
+          c.moveTo(rl.x, rl.y);
+          c.lineTo(t.x, t.y);
+          c.stroke();
+        }
+      }
+    }
   }
 }

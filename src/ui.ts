@@ -2,7 +2,7 @@ import { audio } from './audio';
 import { FACTIONS, PUBLIC } from './data';
 import { lobby } from './gag';
 import {
-  COST, digDirt, exclusive, hire, installMarionette, mash, pour, publish, queue, recall, type GameState,
+  COST, digDirt, exclusive, hire, installMarionette, mash, pour, publish, queue, recall, trapRival, type GameState,
 } from './game';
 
 const el = <T extends HTMLElement>(tag: string, cls = ''): T => {
@@ -50,6 +50,10 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
 
   const logBox = el('div', 'log');
   wrap.append(logBox);
+  const toast = el('div', 'toast hidden');
+  wrap.append(toast);
+  let toastAt = 0;
+  let toastMsg = '';
 
   const overlay = el('div', 'overlay hidden');
   root.append(overlay);
@@ -183,16 +187,31 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
     const npc = s.selected !== null ? s.npcs.find((n) => n.id === s!.selected) : undefined;
     const lbSel = s.selLobbyist;
     const lb = lbSel !== null ? s.lobbyists[lbSel] : undefined;
+    const rlSel = s.selRival;
+    const rl = rlSel !== null ? s.rivalLobbyists[rlSel] : undefined;
     const nextLeft =
-      lb !== undefined
-        ? `lb${lbSel}|${lb.job === null ? 'idle' : `${lb.job.npc}:${lb.job.action}`}`
-        : npc === undefined
-          ? 'none'
-          : `${npc.id}|${npc.favour}|${npc.dirt}`;
+      rl !== undefined
+        ? `rv${rlSel}|${rl.job === null ? 'idle' : rl.job.npc}`
+        : lb !== undefined
+          ? `lb${lbSel}|${lb.job === null ? 'idle' : `${lb.job.npc}:${lb.job.action}`}`
+          : npc === undefined
+            ? 'none'
+            : `${npc.id}|${npc.favour}|${npc.dirt}`;
     if (nextLeft !== sigLeft) {
       sigLeft = nextLeft;
       left.innerHTML = '';
-      if (lb !== undefined) {
+      if (rl !== undefined) {
+        const h = el('h3');
+        h.textContent = `${FACTIONS[rl.faction]?.name} lobbyist`;
+        left.append(h);
+        const job = el('p');
+        const target = rl.job !== null ? s.npcs.find((n) => n.id === rl.job?.npc) : undefined;
+        job.textContent = rl.job === null ? 'Idle.' : `Courting ${target?.name ?? '?'}.`;
+        left.append(job);
+        const box = el('div', 'acts');
+        box.append(btn('Trap in conversation', () => { void trapRival(s!); }, rl.job === null));
+        left.append(box);
+      } else if (lb !== undefined) {
         const h = el('h3');
         h.textContent = `Lobbyist ${(lbSel ?? 0) + 1}`;
         left.append(h);
@@ -212,12 +231,14 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
         h.textContent = `${npc.name} (${npc.role}, ${npc.committee})`;
         left.append(h);
         const fav = el('p');
-        fav.textContent = `favour ${npc.favour}${npc.dirt ? ' · has dirt' : ''}`;
+        fav.textContent = `favour ${npc.favour}${npc.dirt ? ' · has dirt' : ''} · likes ${npc.likes.join(', ')}`;
         left.append(fav);
         const box = el('div', 'acts');
         box.append(btn('Hand draft (free)', () => { void queue(s!, 'draft'); }));
         box.append(btn(`Bribe €${COST.bribe}`, () => { void queue(s!, 'bribe'); }));
-        box.append(btn(`Dinner €${COST.dinner}`, () => { void queue(s!, 'dinner'); }));
+        box.append(btn(`Invite to dinner €${COST.dinner}`, () => { void queue(s!, 'dinner'); }));
+        box.append(btn(`Party €${COST.party}`, () => { void queue(s!, 'party'); }));
+        box.append(btn('Chat (free)', () => { void queue(s!, 'chat'); }));
         box.append(btn('Pressure (dirt)', () => { void queue(s!, 'pressure'); }, !npc.dirt));
         box.append(btn(`Golden toilet €${COST.toilet}`, () => { void queue(s!, 'toilet'); }));
         if (npc.role === 'Clerk') box.append(btn('Delay rival (3 favour)', () => { void queue(s!, 'agenda'); }, npc.favour < 3));
@@ -231,13 +252,25 @@ export function mountUi(root: HTMLElement, canvas: HTMLCanvasElement, onState: (
       toolsBox.innerHTML = '';
       exclBtn = null;
       toolsBox.append(btn(`Hire lobbyist €${COST.hire}`, () => { void hire(s!); }));
-      exclBtn = btn('Exclusive move', () => { void exclusive(s!); }, s.cooldowns[s.faction]! > 0);
+      exclBtn = btn(FACTIONS[s.faction]!.exclusive.name, () => { void exclusive(s!); }, s.cooldowns[s.faction]! > 0);
       toolsBox.append(exclBtn);
       toolsBox.append(btn(`Install marionette €${COST.marionette}`, () => { void installMarionette(s!); }));
       toolsBox.append(btn(`Dig dirt €${COST.dig}`, () => { void digDirt(s!); }));
       toolsBox.append(btn(`Publish article €${COST.article}`, () => { void publish(s!); }));
     }
-    if (exclBtn !== null) exclBtn.disabled = s.cooldowns[s.faction]! > 0;
+    if (exclBtn !== null) {
+      const cd = s.cooldowns[s.faction]!;
+      exclBtn.disabled = cd > 0;
+      exclBtn.textContent = cd > 0 ? `${FACTIONS[s.faction]!.exclusive.name} (${Math.ceil(cd)}s)` : FACTIONS[s.faction]!.exclusive.name;
+    }
+    if (s.log[0] !== undefined && s.log[0] !== toastMsg) {
+      toastMsg = s.log[0];
+      toast.textContent = toastMsg;
+      toast.classList.remove('hidden');
+      toastAt = performance.now();
+    } else if (!toast.classList.contains('hidden') && performance.now() - toastAt > 4000) {
+      toast.classList.add('hidden');
+    }
 
     const nextLaws = s.laws.map((l) => `${l.id}:${Math.floor(l.support)}:${Math.ceil(l.deadline)}`).join(',');
     if (nextLaws !== sigLaws) {
@@ -335,6 +368,8 @@ canvas{display:block;background:#14161f;border:1px solid #333}
 .log{margin-top:8px;font-size:11px;color:#c9c9d4}
 .line{border-bottom:1px dotted #333;padding:2px 0}
 .hint{color:#888}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;background:#2a2f42;border:1px solid #777;padding:6px 10px;font-size:12px;z-index:9;max-width:80%}
+.toast.hidden{display:none}
 .legend{font-size:10px;color:#888}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:10}
 .overlay.hidden{display:none}

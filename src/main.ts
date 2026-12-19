@@ -47,6 +47,23 @@ canvas.addEventListener('pointerdown', (e) => {
   if (bestLb !== null) {
     state.selLobbyist = bestLb;
     state.selected = null;
+    state.selRival = null;
+    ui.refresh(state);
+    return;
+  }
+  let bestRl: number | null = null;
+  let bestRlD = 7;
+  state.rivalLobbyists.forEach((rl, i) => {
+    const d = Math.hypot(rl.x - x, rl.y - y);
+    if (d < bestRlD) {
+      bestRlD = d;
+      bestRl = i;
+    }
+  });
+  if (bestRl !== null) {
+    state.selRival = bestRl;
+    state.selected = null;
+    state.selLobbyist = null;
     ui.refresh(state);
     return;
   }
@@ -62,6 +79,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (best !== null) {
     state.selected = best;
     state.selLobbyist = null;
+    state.selRival = null;
   }
   ui.refresh(state);
 });
